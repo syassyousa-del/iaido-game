@@ -2396,11 +2396,23 @@
           void stage.offsetWidth;
           stage.classList.add("flash");
         }
+        /* 反応速度の称号：勝ちバナーと結果表の最速反応の両方で
+           この区分を使う。「神速」は二桁（99ms以下）だけ
+           （紅色の印 isShinsoku も同じ99ms以下）で、100msちょうどは
+           「電光」。100〜299msは25ms刻み、300ms以上は50ms刻み。 */
         function rankOf(ms) {
-          if (ms <= 200) return "神速";
-          if (ms <= 280) return "疾風";
-          if (ms <= 360) return "俊敏";
-          if (ms <= 480) return "健闘";
+          if (ms <= 99) return "神速";
+          if (ms <= 124) return "電光";
+          if (ms <= 149) return "閃光";
+          if (ms <= 174) return "迅雷";
+          if (ms <= 199) return "疾風";
+          if (ms <= 224) return "飛燕";
+          if (ms <= 249) return "俊足";
+          if (ms <= 274) return "早駆";
+          if (ms <= 299) return "俊敏";
+          if (ms <= 349) return "機敏";
+          if (ms <= 399) return "健闘";
+          if (ms <= 449) return "粘闘";
           return "辛勝";
         }
 
