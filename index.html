@@ -932,6 +932,87 @@
       .room-connected .who { font-size: 16px; font-weight: 900; letter-spacing: .04em; }
       .room-connected .score { font-size: 14px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
       .room-connected .spacer { flex: 1; }
+      /* 初めての人向けの案内：役割ごとに分け、次に押すボタンを大きくする */
+      .room-intro {
+        margin: 0 0 12px; font-size: 14.5px; line-height: 1.8;
+        color: var(--ink-soft);
+      }
+      .room-intro b { color: var(--ink); }
+      .room-flow {
+        margin: 0 0 12px; padding: 0; list-style: none;
+        display: flex; flex-direction: column; gap: 6px;
+        counter-reset: room-flow;
+      }
+      .room-flow li {
+        counter-increment: room-flow;
+        display: flex; align-items: center; gap: 9px;
+        font-size: 15px; font-weight: 700; line-height: 1.5;
+      }
+      .room-flow li::before {
+        content: counter(room-flow);
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 26px; height: 26px; border-radius: 50%; flex: none;
+        background: var(--vermillion); color: #fff6e8;
+        font-size: 15px; font-weight: 900;
+      }
+      .room-field-label {
+        display: block; margin: 10px 0 6px;
+        font-size: 14.5px; font-weight: 900; line-height: 1.55;
+      }
+      .room-btn.big {
+        width: 100%; min-height: 60px; padding: 10px 18px;
+        font-size: 18px; line-height: 1.45; white-space: normal;
+      }
+      .room-code-note {
+        margin: 0 0 10px; padding: 9px 12px;
+        border: 1px solid var(--gold); border-radius: 9px;
+        background: rgba(201,162,39,.13);
+        font-size: 13.5px; font-weight: 700; line-height: 1.7;
+      }
+      .room-sub-box {
+        margin-top: 14px; padding: 12px;
+        border: 1.5px dashed var(--panel-line); border-radius: 11px;
+      }
+      .room-sub-box.active {
+        border-style: solid; border-color: var(--gold);
+        background: rgba(201,162,39,.08);
+      }
+      .room-sub-box h4 {
+        margin: 0; font-size: 15.5px; line-height: 1.55;
+        display: flex; align-items: center; gap: 8px;
+      }
+      .room-sub-box h4 .num {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 26px; height: 26px; border-radius: 50%; flex: none;
+        background: var(--vermillion); color: #fff6e8;
+        font-size: 15px; font-weight: 900;
+      }
+      .room-backup { margin-top: 14px; }
+      .room-backup summary {
+        cursor: pointer; font-weight: 700; font-size: 14px;
+        line-height: 1.6; min-height: 2.75rem;
+        display: flex; align-items: center;
+      }
+      .room-big-guide {
+        margin: 14px 0 4px; padding: 14px 16px;
+        border: 2px solid var(--vermillion); border-radius: 12px;
+        background: rgba(214,58,36,.10);
+        line-height: 1.65;
+      }
+      .room-big-guide[hidden] { display: none; }
+      .room-big-guide strong {
+        display: block; font-size: 19px; font-weight: 900;
+      }
+      .room-big-guide span {
+        display: block; margin-top: 5px;
+        font-size: 14px; color: var(--ink-soft);
+      }
+      .room-status {
+        padding: 10px 13px; border: 1px solid var(--panel-line);
+        border-radius: 10px; background: rgba(127,140,150,.10);
+      }
+      .room-status.ok { border-color: currentColor; }
+      .room-connected .who { font-size: 19px; }
       /* 部屋対戦の引き分け：双方の輪郭が光り、両方の軌跡が閃く */
       .stage[data-state="draw"] .fighter-glow { opacity: 1; }
       .stage[data-state="draw"] .fighter-player .blade-streak {
@@ -951,69 +1032,97 @@
       </div>
 
       <!-- 部屋対戦パネル：サーバーを使わず、ブラウザ同士が直接つながる。
-           接続のための招待コード／返信コードを、番号の手順で交換する。 -->
+           部屋を作る人は招待リンクを送り、相手から返信コードをもらって
+           貼る。接続コード（長い文字列）はリンクが使えないときの予備。 -->
       <section class="room-panel" id="roomPanel" hidden aria-label="部屋対戦の接続">
+        <p class="room-intro">
+          <b>友達と2人で対戦します。</b>
+          部屋を作る人が<b>招待リンク</b>を相手に送り、相手から返ってきた<b>返信コード</b>を貼ると接続できます。
+          下の2つの枠のうち、<b>自分の役割の方だけ</b>を見てください。
+        </p>
         <div class="room-name-row">
           <label for="myNameInput">あなたの名前（任意）</label>
           <input id="myNameInput" type="text" maxlength="12" placeholder="例：ふゆ" autocomplete="off" />
         </div>
 
         <div class="room-connected" id="roomConnected" hidden>
-          <span class="who" id="roomWho">接続しました</span>
+          <span class="who" id="roomWho">接続しました。対戦できます</span>
           <span class="score" id="roomScore"></span>
           <span class="spacer"></span>
           <button class="room-btn" id="leaveRoomBtn" type="button">部屋を出る</button>
           <button class="room-btn" id="backAiBtn" type="button">AI対戦へ戻る</button>
         </div>
 
+        <p class="room-status" id="roomStatus" aria-live="polite">まだ接続していません。部屋を作る人は「部屋を作る」を、招待された人は招待リンクを開いてください。</p>
+
         <div class="room-steps" id="roomSteps">
           <div class="room-step active" id="roomStep1">
-            <h3><span class="num">1</span>部屋を作る人</h3>
-            <p>「部屋を作る」を押すと招待コードと招待リンクが出ます。どちらか一方を相手に送ってください。</p>
+            <h3>部屋を作る人（先に誘う人）</h3>
+            <ol class="room-flow">
+              <li>招待リンクを相手に送る</li>
+              <li>相手から返信コードをもらう</li>
+              <li>ここに貼って接続する</li>
+            </ol>
             <div class="room-btns" style="margin-bottom:8px">
-              <button class="room-btn primary" id="createRoomBtn" type="button">部屋を作る</button>
+              <button class="room-btn primary big" id="createRoomBtn" type="button">部屋を作る</button>
             </div>
-            <textarea id="inviteCodeOut" readonly placeholder="招待コードがここに出ます" aria-label="招待コード"></textarea>
-            <div class="room-btns" style="margin-bottom:8px">
-              <button class="room-btn" id="copyInviteBtn" type="button" disabled>招待コードをコピー</button>
-            </div>
-            <input id="inviteLinkOut" type="text" readonly placeholder="招待リンクがここに出ます" aria-label="招待リンク" />
+            <label class="room-field-label" for="inviteLinkOut">招待リンク（相手に送るリンク）</label>
+            <input id="inviteLinkOut" type="text" readonly placeholder="ここに招待リンクが出ます" aria-label="招待リンク" />
             <div class="room-btns">
-              <button class="room-btn" id="copyLinkBtn" type="button" disabled>招待リンクをコピー</button>
+              <button class="room-btn primary big" id="copyLinkBtn" type="button" disabled>招待リンクをコピーして相手に送る</button>
             </div>
+            <p style="margin-top:8px">コピーしたリンクを、LINEやメールなどで相手に送ってください。相手がリンクを開くと、返信コードが相手の画面に出ます。</p>
+
+            <div class="room-sub-box" id="roomStep3">
+              <h4><span class="num">3</span>相手から返信コードをもらったら</h4>
+              <label class="room-field-label" for="replyCodeIn">相手からもらった返信コードをここに貼る</label>
+              <textarea id="replyCodeIn" placeholder="相手からもらった返信コードをここに貼る" aria-label="相手からもらった返信コードをここに貼る欄"></textarea>
+              <p class="room-code-note">意味不明な長い文字列で合っています。手で入力せず、相手からもらったものをそのまま貼ってください。</p>
+              <div class="room-btns">
+                <button class="room-btn primary big" id="connectRoomBtn" type="button" disabled>貼った返信コードで接続する</button>
+              </div>
+            </div>
+
+            <details class="room-backup">
+              <summary>リンクが使えないときだけ：接続コード（相手に送る長い文字列）</summary>
+              <p>招待リンクを送れないときだけ、こちらの接続コードを相手に送ってください。相手は下の「招待された人」の枠に貼ります。</p>
+              <label class="room-field-label" for="inviteCodeOut">接続コード（相手に送る長い文字列）</label>
+              <textarea id="inviteCodeOut" readonly placeholder="ここに接続コードが出ます" aria-label="接続コード（相手に送る長い文字列）"></textarea>
+              <p class="room-code-note">意味不明な文字列で合っています。手で入力せず、コピーして相手に送ってください。</p>
+              <div class="room-btns">
+                <button class="room-btn" id="copyInviteBtn" type="button" disabled>接続コードをコピー</button>
+              </div>
+            </details>
           </div>
 
           <div class="room-step" id="roomStep2">
-            <h3><span class="num">2</span>招待された人</h3>
-            <p>招待リンクを開くか、招待コードを貼って「返信コードを作る」を押してください。出てきた返信コードを、部屋を作った人へ送り返します。</p>
-            <textarea id="inviteCodeIn" placeholder="招待コードをここに貼る" aria-label="招待コードの貼り付け欄"></textarea>
+            <h3>招待された人（リンクを開いた人）</h3>
+            <p>招待リンクを開いた場合は、返信コードが自動で作られます。リンクではなく接続コードをもらった場合だけ、下の欄に貼って「返信コードを作る」を押してください。</p>
+            <label class="room-field-label" for="inviteCodeIn">部屋を作った人からもらった接続コード（長い文字列）をここに貼る</label>
+            <textarea id="inviteCodeIn" placeholder="接続コード（長い文字列）をここに貼る" aria-label="接続コード（長い文字列）の貼り付け欄"></textarea>
             <div class="room-btns" style="margin-bottom:8px">
               <button class="room-btn primary" id="makeReplyBtn" type="button">返信コードを作る</button>
             </div>
-            <textarea id="replyCodeOut" readonly placeholder="返信コードがここに出ます" aria-label="返信コード"></textarea>
-            <div class="room-btns">
-              <button class="room-btn" id="copyReplyBtn" type="button" disabled>返信コードをコピー</button>
+            <div class="room-big-guide" id="replyGuide" hidden>
+              <strong>返信コードをコピーして、部屋を作った人へ送り返してください</strong>
+              <span>送り返すまで接続は完了しません。相手が接続すると、ここにも「接続しました。対戦できます」と出ます。この画面を開いたまま待ってください。</span>
             </div>
-          </div>
-
-          <div class="room-step" id="roomStep3">
-            <h3><span class="num">3</span>部屋を作った人</h3>
-            <p>相手から返ってきた返信コードを貼って「接続する」を押すと、対戦が始まります。</p>
-            <textarea id="replyCodeIn" placeholder="返信コードをここに貼る" aria-label="返信コードの貼り付け欄"></textarea>
+            <label class="room-field-label" for="replyCodeOut">返信コード（部屋を作った人へ送り返す長い文字列）</label>
+            <textarea id="replyCodeOut" readonly placeholder="返信コードがここに出ます" aria-label="返信コード（部屋を作った人へ送り返す長い文字列）"></textarea>
+            <p class="room-code-note">意味不明な文字列で合っています。手で入力せず、コピーして相手に送ってください。</p>
             <div class="room-btns">
-              <button class="room-btn primary" id="connectRoomBtn" type="button" disabled>接続する</button>
+              <button class="room-btn primary big" id="copyReplyBtn" type="button" disabled>返信コードをコピーして送り返す</button>
             </div>
           </div>
         </div>
 
-        <p class="room-status" id="roomStatus" aria-live="polite">まだ接続していません。</p>
         <details class="room-help">
           <summary>つながらないときは</summary>
           <p>
-            ・コードは途中で切れていないか確認し、最初から最後まで全部コピーしてください（招待コードと返信コードを取り違えていないかも確認を）。<br />
+            ・長い文字列は途中で切れていないか確認し、最初から最後まで全部コピーしてください（接続コードと返信コードを取り違えていないかも確認を）。<br />
             ・この対戦はサーバーを使わずブラウザ同士が直接つながるため、<b>同じWi-Fi・同じネットワーク同士</b>でつながりやすく、回線や会社のネットワーク・VPNによってはつながらない場合があります。その場合は同じWi-Fiにつないで試してください。<br />
-            ・うまくいかないときは、両方ともページを再読み込みして、手順1の「部屋を作る」からやり直してください（古いコードは使えません）。<br />
-            ・招待リンクを開いた側は、手順2の返信コードを送り返すところまで進めてください。リンクを開いただけではまだ接続されません。
+            ・うまくいかないときは、両方ともページを再読み込みして、「部屋を作る」からやり直してください（古いリンクやコードは使えません）。<br />
+            ・招待リンクを開いた側は、返信コードをコピーして部屋を作った人へ送り返してください。リンクを開いただけではまだ接続されません。
           </p>
         </details>
       </section>
@@ -1182,7 +1291,7 @@
           一敗終了モードでは、斬られても空振りで反撃されても、その場で終了して結果報告が出ます。<br />
           上の<b>「終了」</b>を押すと勝負を終え、成績を載せた<b>結果報告画像</b>が表示されます
           （PNGとして保存したり、成績入りの本文で<b>Xに投稿</b>したりできます）。<br />
-          上の<b>「部屋対戦」</b>では、招待コードと返信コードを交換して友達と直接対戦できます。
+          上の<b>「部屋対戦」</b>では、招待リンクを送り、返信コードをもらって友達と直接対戦できます。
           あなたの侍は左の青、相手は右の赤。両画面で同じ鹿威し・同じ合図になり、
           早抜きは空振りで負け（両者早抜きは引き分け）、合図から1.5秒以内に抜かなければ負けです。
         </p>
@@ -1294,6 +1403,7 @@
         var makeReplyBtn = document.getElementById("makeReplyBtn");
         var replyCodeOut = document.getElementById("replyCodeOut");
         var copyReplyBtn = document.getElementById("copyReplyBtn");
+        var replyGuide = document.getElementById("replyGuide");
         var replyCodeIn = document.getElementById("replyCodeIn");
         var connectRoomBtn = document.getElementById("connectRoomBtn");
         var leaveRoomBtn = document.getElementById("leaveRoomBtn");
@@ -3221,8 +3331,8 @@
            GitHub Pagesのような静的ホスティングだけで動くよう、
            マッチングサーバーも中継サーバーも使わず、ブラウザ同士が
            WebRTCのデータチャネルで直接つながる。接続に必要な情報は
-           招待コード／返信コードとして手で交換する（招待リンクは
-           URLのハッシュに招待コードを含む）。
+           接続コード／返信コードとして手で交換する（招待リンクは
+           URLのハッシュに接続コードを含む）。
            コードはSDPから必要な部分（ICEの認証情報・証明書の
            指紋・候補アドレス）だけを取り出して圧縮し、できるだけ
            短くしてある。
@@ -3268,10 +3378,14 @@
           live.textContent = text;
         }
         function setActiveStep(n) {
-          [1, 2, 3].forEach(function (i) {
-            document.getElementById("roomStep" + i)
-              .classList.toggle("active", i === n);
-          });
+          /* 3（返信コードを貼る欄）は部屋を作る人の枠の中にあるので、
+             3のときは外側の枠も一緒に目立たせる */
+          document.getElementById("roomStep1")
+            .classList.toggle("active", n === 1 || n === 3);
+          document.getElementById("roomStep2")
+            .classList.toggle("active", n === 2);
+          document.getElementById("roomStep3")
+            .classList.toggle("active", n === 3);
         }
         function copyText(text, btn, doneLabel) {
           function done() {
@@ -3286,7 +3400,7 @@
             document.body.appendChild(ta);
             ta.select();
             try { document.execCommand("copy"); done(); }
-            catch (e) { setRoomStatus("コピーできませんでした。コードを長押し／選択してコピーしてください。", "err"); }
+            catch (e) { setRoomStatus("コピーできませんでした。長い文字列を長押し／選択して、最初から最後までコピーしてください。", "err"); }
             document.body.removeChild(ta);
           }
           if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -3393,7 +3507,7 @@
           lines.push("a=end-of-candidates");
           return lines.join("\r\n") + "\r\n";
         }
-        /* 招待コード＝"IAI-O…"、返信コード＝"IAI-A…"。
+        /* 接続コード＝"IAI-O…"、返信コード＝"IAI-A…"。
            圧縮できた場合は末尾の印が z、できなければ r */
         function encodeRoomCode(type, sdp) {
           var info = parseSdp(sdp);
@@ -3424,27 +3538,27 @@
         function decodeRoomCode(text, expectType) {
           var code = extractRoomCode(text);
           var m = code.match(/^IAI-([OA])([zr])-([A-Za-z0-9\-_]+)$/);
-          if (!m) return Promise.reject(new Error("コードを読み取れませんでした。最初から最後まで全部コピーできているか確認してください。"));
+          if (!m) return Promise.reject(new Error("長い文字列を読み取れませんでした。最初から最後まで全部コピーできているか確認してください。"));
           var type = m[1] === "O" ? "offer" : "answer";
           if (expectType && type !== expectType) {
             return Promise.reject(new Error(type === "offer"
-              ? "これは招待コードです。ここには相手の返信コードを貼ってください。"
-              : "これは返信コードです。ここには招待コードを貼ってください。"));
+              ? "これは接続コード（部屋を作る側の長い文字列）です。ここには、相手からもらった返信コードを貼ってください。"
+              : "これは返信コードです。ここには、部屋を作った人からもらった接続コード（長い文字列）を貼ってください。"));
           }
           var bytes;
           try { bytes = b64urlToBytes(m[3]); }
-          catch (e) { return Promise.reject(new Error("コードを読み取れませんでした。最初から最後まで全部コピーできているか確認してください。")); }
+          catch (e) { return Promise.reject(new Error("長い文字列を読み取れませんでした。最初から最後まで全部コピーできているか確認してください。")); }
           var unpack = m[2] === "z" ? inflateBytes(bytes) : Promise.resolve(bytes);
           return unpack.then(function (raw) {
             var data = JSON.parse(new TextDecoder().decode(raw));
-            if (!data || data[0] !== 1) throw new Error("コードを読み取れませんでした。最初から最後まで全部コピーできているか確認してください。");
+            if (!data || data[0] !== 1) throw new Error("長い文字列を読み取れませんでした。最初から最後まで全部コピーできているか確認してください。");
             return { type: type, sdp: buildSdp({
               ufrag: data[1], pwd: data[2], fingerprint: data[3],
               setup: data[4], candidates: data[5] || []
             }) };
           }).catch(function (e) {
-            if (e && /招待コード|返信コード/.test(e.message || "")) throw e;
-            throw new Error("コードを読み取れませんでした。最初から最後まで全部コピーできているか確認してください。");
+            if (e && /接続コード|返信コード/.test(e.message || "")) throw e;
+            throw new Error("長い文字列を読み取れませんでした。最初から最後まで全部コピーできているか確認してください。");
           });
         }
         function waitIceGathering(pc) {
@@ -3539,6 +3653,7 @@
           createRoomBtn.disabled = false;
           makeReplyBtn.disabled = false;
           connectRoomBtn.disabled = true;
+          replyGuide.hidden = true;
           setActiveStep(1);
           statusText.textContent = "部屋対戦：接続してください";
           drawBtn.textContent = "接続待ち";
@@ -3546,8 +3661,8 @@
           updateHud();
           updateModeBtn();
           setRoomStatus(message || (wasConnected
-            ? "相手との接続が切れました。もう一度対戦するには、手順1から部屋を作り直してください。"
-            : "接続できませんでした。コードを全部コピーできているか確認し、手順1からやり直してください。同じWi-Fi同士だとつながりやすくなります。"),
+            ? "相手との接続が切れました。もう一度対戦するには、「部屋を作る」からやり直してください。"
+            : "接続できませんでした。長い文字列を全部コピーできているか確認し、「部屋を作る」からやり直してください。同じWi-Fi同士だとつながりやすくなります。"),
             "err");
         }
         function setupRoomPeer() {
@@ -3559,18 +3674,18 @@
             if (pc !== room.pc) return;
             if (pc.connectionState === "failed") {
               roomDisconnected(room.connected
-                ? "相手との接続が切れました。もう一度対戦するには、手順1から部屋を作り直してください。"
-                : "接続できませんでした。回線によっては直接つながれない場合があります。同じWi-Fiにつないで、手順1からやり直してみてください。");
+                ? "相手との接続が切れました。もう一度対戦するには、「部屋を作る」からやり直してください。"
+                : "接続できませんでした。回線によっては直接つながれない場合があります。同じWi-Fiにつないで、「部屋を作る」からやり直してみてください。");
             } else if (pc.connectionState === "disconnected" && room.connected) {
               setRoomStatus("相手との接続が不安定です…", "err");
             } else if (pc.connectionState === "connected" && room.connected) {
-              setRoomStatus("接続しました。相手は「" + oppDisplayName() + "」です。", "ok");
+              setRoomStatus("接続しました。対戦できます。相手は「" + oppDisplayName() + "」です。", "ok");
             }
           };
           pc.oniceconnectionstatechange = function () {
             if (pc !== room.pc) return;
             if (pc.iceConnectionState === "failed" && !room.connected) {
-              roomDisconnected("接続できませんでした。回線によっては直接つながれない場合があります。同じWi-Fiにつないで、手順1からやり直してみてください。");
+              roomDisconnected("接続できませんでした。回線によっては直接つながれない場合があります。同じWi-Fiにつないで、「部屋を作る」からやり直してみてください。");
             }
           };
           return pc;
@@ -3585,11 +3700,11 @@
             resetRoomScores();
             roomSteps.hidden = true;
             roomConnected.hidden = false;
-            roomWho.textContent = "接続しました";
-            statusText.textContent = "接続しました。対決開始で勝負できます";
+            roomWho.textContent = "接続しました。対戦できます";
+            statusText.textContent = "接続しました。対戦できます";
             drawBtn.textContent = "対決開始";
             drawBtn.disabled = false;
-            setRoomStatus("接続しました。相手の名前を待っています…", "ok");
+            setRoomStatus("接続しました。対戦できます。相手の名前を待っています…", "ok");
             updateHud();
             updateModeBtn();
             roomSend({ t: "hello", name: myName() });
@@ -3623,8 +3738,8 @@
           if (!msg || !msg.t) return;
           if (msg.t === "hello") {
             room.oppName = String(msg.name || "").slice(0, 12);
-            roomWho.textContent = "接続しました：相手は「" + oppDisplayName() + "」";
-            setRoomStatus("接続しました。相手は「" + oppDisplayName() +
+            roomWho.textContent = "接続しました。対戦できます（相手は「" + oppDisplayName() + "」）";
+            setRoomStatus("接続しました。対戦できます。相手は「" + oppDisplayName() +
               "」です。「対決開始」で勝負が始まります。", "ok");
             updateHud();
           } else if (msg.t === "ping") {
@@ -3637,7 +3752,7 @@
               room.peerOffset = ((msg.t1 - msg.t0) + (msg.t1 - t2)) / 2;
             }
           } else if (msg.t === "bye") {
-            roomDisconnected("相手が部屋を出ました。もう一度対戦するには、手順1から部屋を作り直してください。");
+            roomDisconnected("相手が部屋を出ました。もう一度対戦するには、「部屋を作る」からやり直してください。");
           } else if (msg.t === "start") {
             /* 招待された側からの開始／再戦の申し込み */
             if (room.role === "host" && room.connected &&
@@ -3655,7 +3770,7 @@
           }
         }
 
-        /* 手順1：部屋を作る */
+        /* 部屋を作る人：部屋を作って招待リンクを出す */
         function createRoom() {
           if (!window.RTCPeerConnection) {
             setRoomStatus("このブラウザでは部屋対戦（WebRTC）を使えません。別のブラウザで開いてください。", "err");
@@ -3680,8 +3795,8 @@
               inviteLinkOut.value = link;
               copyLinkBtn.disabled = false;
               connectRoomBtn.disabled = false;
-              setActiveStep(3);
-              setRoomStatus("招待コード（または招待リンク）を相手に送ってください。相手から返信コードが返ってきたら、手順3に貼って「接続する」を押してください。", "ok");
+              setActiveStep(1);
+              setRoomStatus("部屋ができました。まず「招待リンクをコピーして相手に送る」を押して、リンクを相手に送ってください。相手から返信コードをもらったら、下の欄に貼って接続します。", "ok");
             })
             .catch(function () {
               createRoomBtn.disabled = false;
@@ -3689,7 +3804,7 @@
               setRoomStatus("部屋を作れませんでした。ページを再読み込みして、もう一度試してください。", "err");
             });
         }
-        /* 手順2：招待コードから返信コードを作る */
+        /* 招待された人：接続コードから返信コードを作る */
         function makeReply() {
           if (!window.RTCPeerConnection) {
             setRoomStatus("このブラウザでは部屋対戦（WebRTC）を使えません。別のブラウザで開いてください。", "err");
@@ -3697,7 +3812,7 @@
           }
           var text = inviteCodeIn.value.trim();
           if (!text) {
-            setRoomStatus("招待コードを貼ってください（招待リンクを貼っても大丈夫です）。", "err");
+            setRoomStatus("部屋を作った人からもらった接続コード（長い文字列）を貼ってください（招待リンクを貼っても大丈夫です）。", "err");
             inviteCodeIn.focus();
             return;
           }
@@ -3720,25 +3835,26 @@
             .then(function (code) {
               replyCodeOut.value = code;
               copyReplyBtn.disabled = false;
+              replyGuide.hidden = false;
               setActiveStep(2);
-              setRoomStatus("返信コードをコピーして、部屋を作った人へ送ってください。その人が手順3で接続すると、ここも自動でつながります。この画面を開いたまま待ってください。", "ok");
+              setRoomStatus("返信コードができました。コピーして、部屋を作った人へ送り返してください。相手が接続すると、ここにも「接続しました。対戦できます」と出ます。この画面を開いたまま待ってください。", "ok");
             })
             .catch(function (e) {
               makeReplyBtn.disabled = false;
               createRoomBtn.disabled = false;
-              setRoomStatus((e && e.message) || "返信コードを作れませんでした。招待コードを確認してください。", "err");
+              setRoomStatus((e && e.message) || "返信コードを作れませんでした。接続コード（長い文字列）を確認してください。", "err");
             });
         }
-        /* 手順3：返信コードで接続する */
+        /* 部屋を作る人：返信コードを貼って接続する */
         function connectRoom() {
           var text = replyCodeIn.value.trim();
           if (!text) {
-            setRoomStatus("相手の返信コードを貼ってください。", "err");
+            setRoomStatus("相手からもらった返信コードを、上の欄に貼ってください。", "err");
             replyCodeIn.focus();
             return;
           }
           if (!room.pc || room.role !== "host") {
-            setRoomStatus("先に手順1で「部屋を作る」を押してください。", "err");
+            setRoomStatus("先に「部屋を作る」を押して、招待リンクを相手に送ってください。", "err");
             return;
           }
           connectRoomBtn.disabled = true;
@@ -3753,7 +3869,7 @@
               room.connectTimer = setTimeout(function () {
                 room.connectTimer = null;
                 if (!room.connected && battleMode === "room") {
-                  roomDisconnected("接続できませんでした。返信コードが古い（相手が作り直した）か、回線同士が直接つながれない可能性があります。同じWi-Fiにつないで、手順1からやり直してみてください。");
+                  roomDisconnected("接続できませんでした。返信コードが古い（相手が作り直した）か、回線同士が直接つながれない可能性があります。同じWi-Fiにつないで、「部屋を作る」からやり直してみてください。");
                 }
               }, 20000);
             })
@@ -3780,6 +3896,7 @@
           copyReplyBtn.disabled = true;
           inviteCodeOut.value = ""; inviteLinkOut.value = "";
           replyCodeOut.value = ""; replyCodeIn.value = "";
+          replyGuide.hidden = true;
           setActiveStep(1);
           if (battleMode === "room") {
             statusText.textContent = "部屋対戦：接続してください";
@@ -3805,13 +3922,13 @@
             banner.classList.remove("show");
             setTubeAngle(REST_ANGLE);
             statusText.textContent = room.connected
-              ? "接続しました。対決開始で勝負できます"
+              ? "接続しました。対戦できます"
               : "部屋対戦：接続してください";
             drawBtn.textContent = room.connected ? "対決開始" : "接続待ち";
             drawBtn.disabled = !room.connected;
             updateHud();
             updateModeBtn();
-            live.textContent = "部屋対戦に切り替えました。招待コードと返信コードを交換して接続してください。";
+            live.textContent = "部屋対戦に切り替えました。招待リンクを送り、返信コードをもらって接続してください。";
           } else {
             leaveRoom();
             battleMode = "ai";
@@ -4203,12 +4320,19 @@
         copyReplyBtn.addEventListener("click", function () {
           copyText(replyCodeOut.value, copyReplyBtn);
         });
+        /* 返信コードを貼り始めたら、その欄を目立たせる */
+        replyCodeIn.addEventListener("input", function () {
+          if (replyCodeIn.value.trim()) setActiveStep(3);
+        });
+        inviteCodeIn.addEventListener("input", function () {
+          if (inviteCodeIn.value.trim()) setActiveStep(2);
+        });
         leaveRoomBtn.addEventListener("click", function () { leaveRoom(); });
         backAiBtn.addEventListener("click", function () { setBattleMode("ai"); });
         myNameInput.addEventListener("change", function () {
           if (room.connected) roomSend({ t: "hello", name: myName() });
         });
-        /* 招待リンク（URLのハッシュに招待コード）で開かれたら、
+        /* 招待リンク（URLのハッシュに接続コード）で開かれたら、
            部屋対戦に切り替えて返信コードまで自動で用意する */
         function initRoomFromHash() {
           var m = (location.hash || "").match(/#room=([A-Za-z0-9\-_]+)/);
@@ -4216,7 +4340,7 @@
           setBattleMode("room");
           inviteCodeIn.value = m[1];
           setActiveStep(2);
-          setRoomStatus("招待リンクを開きました。返信コードを作っています…");
+          setRoomStatus("招待リンクを開きました。返信コードを作っています。できたらコピーして、部屋を作った人へ送り返してください。");
           makeReply();
         }
         window.addEventListener("hashchange", function () {
