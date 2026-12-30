@@ -2534,6 +2534,12 @@
              （傾ききりで約12度、石を打つ瞬間は時計回りに約2.3度）。 */
           tube.style.transform = "rotate(" + (-deg * 0.65).toFixed(2) + "deg)";
         }
+        /* 反応時間の表示：内部のmsを秒・小数点以下3桁にする
+           （例：123ms → 0.123秒）。判定・称号の区分・記録へ
+           送る値はmsのまま変えない。 */
+        function formatSec(ms) {
+          return (ms / 1000).toFixed(3) + "秒";
+        }
         function updateHud() {
           if (battleMode === "room") { updateRoomHud(); return; }
           var opp = opponent();
@@ -2544,7 +2550,7 @@
             " ／ あと" + (WINS_PER_LEVEL - (wins % WINS_PER_LEVEL)) + "勝で速くなる";
           document.getElementById("winCount").textContent = wins;
           document.getElementById("streakCount").textContent = streak;
-          document.getElementById("bestTime").textContent = best === null ? "—" : best + "ms";
+          document.getElementById("bestTime").textContent = best === null ? "—" : formatSec(best);
         }
         /* モードボタンの表示と有効／無効を現在の状態に合わせる。
            勝負の途中（演出・待機・合図）と、一敗終了で自動終了を
@@ -2951,8 +2957,9 @@
           statusText.textContent = "一太刀！";
           var leveledUp = wins % WINS_PER_LEVEL === 0;
           showBanner("勝",
-            reactionMs + "ms・" + rankOf(reactionMs) +
-            "　相手 " + plan.enemyMs + "ms より " + (plan.enemyMs - reactionMs) + "ms 速かった" +
+            formatSec(reactionMs) + "・" + rankOf(reactionMs) +
+            "　相手 " + formatSec(plan.enemyMs) + "より " +
+            formatSec(plan.enemyMs - reactionMs) + "速かった" +
             (leveledUp ? "　3勝達成！次の相手はさらに速い（速さ Lv." + (speedLevel() + 1) + "）" : ""));
           round++;
           updateHud();
@@ -2967,7 +2974,7 @@
           losses++;
           streak = 0;
           statusText.textContent = "遅い！";
-          showBanner("敗", "相手の一太刀 " + plan.enemyMs + "ms — 抜くのが遅れた" +
+          showBanner("敗", "相手の一太刀 " + formatSec(plan.enemyMs) + " — 抜くのが遅れた" +
             (suddenDeath ? "　一敗終了モードのため終了" : ""));
           updateHud();
           if (suddenDeath) scheduleSuddenEnd(2000); // 演出の後に自動終了
@@ -3024,8 +3031,8 @@
             "全" + total + "戦、" + wins + "勝" + (losses + fouls) + "敗" +
             "（うち空振り" + fouls + "回）、勝率" + rate +
             "、最大連勝" + maxStreak + "、現在の連勝" + streak +
-            "、最速反応" + (best === null ? "未記録" : best + "ms") +
-            (isShinsoku() ? "（二桁のため「神速」の印付き）" : "") +
+            "、最速反応" + (best === null ? "未記録" : formatSec(best)) +
+            (isShinsoku() ? "（0.099秒以下のため「神速」の印付き）" : "") +
             "、到達は速さLv." + (speedLevel() + 1) + "・" + opp.name;
         }
 
@@ -3043,7 +3050,7 @@
             "全" + total + "戦 " + wins + "勝" + (losses + fouls) + "敗" +
             "（空振り" + fouls + "回）／勝率" + rate + "\n" +
             "最大連勝" + maxStreak + "／最速反応 " +
-            (best === null ? "—" : best + "ms") + "\n" +
+            (best === null ? "—" : formatSec(best)) + "\n" +
             "到達：速さLv." + (speedLevel() + 1) + "・" + opp.name + "\n" +
             "#居合ゲーム";
           return "https://twitter.com/intent/tweet?text=" +
@@ -3295,7 +3302,7 @@
               sub: total === 0 ? "まだ対戦なし" : wins + "勝 " + (losses + fouls) + "敗" },
             { label: "最大連勝", value: maxStreak + "連勝",
               sub: "現在 " + streak + "連勝" },
-            { label: "最速反応", value: best === null ? "—" : best + "ms",
+            { label: "最速反応", value: best === null ? "—" : formatSec(best),
               sub: best === null ? "未記録" : rankOf(best) },
             { label: "空振り",   value: fouls + "回",
               sub: "お手つき" }
@@ -3760,7 +3767,7 @@
           document.getElementById("winCount").textContent = room.myWins;
           document.getElementById("streakCount").textContent = room.myStreak;
           document.getElementById("bestTime").textContent =
-            room.best === null ? "—" : room.best + "ms";
+            room.best === null ? "—" : formatSec(room.best);
           roomScore.textContent = room.connected
             ? "通算 " + room.myWins + "勝" + room.oppWins + "敗" +
               (room.draws ? room.draws + "分" : "") +
@@ -4325,7 +4332,7 @@
           if (!res || res.kind === "none") return "—";
           if (res.kind === "foul") return "空振り";
           if (res.kind === "timeout") return "時間切れ";
-          return res.ms + "ms";
+          return formatSec(res.ms);
         }
         function applyRoomResult(msg) {
           if (!room.connected || msg.boutId !== room.boutId) return;
