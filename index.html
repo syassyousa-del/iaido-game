@@ -255,6 +255,59 @@
         color: rgba(255,248,230,.78);
         font-size: 13.5px; line-height: 1.7;
       }
+      /* 遊んだ人の記録：X表示名を任意で入力し、「記録する」を
+         押したときだけ作者の記録用スプレッドシートへ送る。
+         入力しなければ何も送られず、そのまま遊べる。 */
+      .record-box {
+        margin: 18px auto 0; max-width: 560px;
+        padding: 16px 18px 14px;
+        border: 1px solid rgba(201,162,39,.55); border-radius: 14px;
+        background: rgba(10,18,26,.72);
+        text-align: left;
+      }
+      .record-box label {
+        display: block; margin-bottom: 9px;
+        color: #fff8e6; font-size: 15.5px; font-weight: 900;
+        letter-spacing: .06em;
+      }
+      .record-row { display: flex; flex-wrap: wrap; gap: 10px; }
+      .record-row input {
+        flex: 1 1 220px; min-height: 52px; padding: 0 14px;
+        border: 1.5px solid rgba(255,248,230,.45); border-radius: 12px;
+        background: rgba(255,248,230,.08); color: #fff8e6;
+        font: inherit; font-size: 16px;
+      }
+      .record-row input::placeholder { color: rgba(255,248,230,.45); }
+      .record-row input:disabled { opacity: .55; }
+      .record-btn {
+        flex: 0 1 auto; min-height: 52px; padding: 0 26px;
+        border: none; border-radius: 12px;
+        background: linear-gradient(180deg, #e04a30, var(--vermillion) 45%, var(--vermillion-dark));
+        color: #fff6e8; font: inherit; font-size: 16px; font-weight: 900;
+        letter-spacing: .1em; cursor: pointer;
+        box-shadow: 0 8px 22px rgba(168,40,26,.35);
+      }
+      .record-btn:active { transform: translateY(1px); }
+      .record-btn:disabled { opacity: .5; cursor: not-allowed; }
+      .record-btn:disabled:active { transform: none; }
+      .record-row input:focus-visible, .record-btn:focus-visible {
+        outline: 3px solid var(--gold); outline-offset: 2px;
+      }
+      .record-note {
+        margin: 10px 0 0;
+        color: rgba(255,248,230,.72);
+        font-size: 12.5px; line-height: 1.7;
+      }
+      .record-status {
+        margin: 8px 0 0; min-height: 1.6em;
+        color: #f3e3ae; font-size: 14px; font-weight: 700; line-height: 1.6;
+      }
+      .record-status:empty { min-height: 0; margin-top: 0; }
+      .record-status.ok { color: #9fe3b8; }
+      .record-status.err { color: #ffb59d; }
+      @media (max-width: 480px) {
+        .record-btn { flex: 1 1 100%; }
+      }
 
       /* ---------- 舞台 ---------- */
       .stage {
@@ -1321,6 +1374,20 @@
               Xに投稿</a>
             <button class="restart-btn" id="restartBtn" type="button">最初から遊ぶ</button>
           </div>
+          <!-- 遊んだ人の記録（任意）：名前を入れて「記録する」を
+               押したときだけ、作者の記録用スプレッドシートへ
+               名前と今回の成績が送られる。入力しなくても遊べる。 -->
+          <form class="record-box" id="recordForm">
+            <label for="recordNameInput">Xの表示名（任意）</label>
+            <div class="record-row">
+              <input id="recordNameInput" type="text" maxlength="50"
+                     autocomplete="off" placeholder="表示名を入力"
+                     aria-describedby="recordNote recordStatus" />
+              <button class="record-btn" id="recordBtn" type="submit">記録する</button>
+            </div>
+            <p class="record-note" id="recordNote">入力した名前は作者の記録用スプレッドシートに保存されます。入力しなくてもそのまま遊べます。</p>
+            <p class="record-status" id="recordStatus" aria-live="polite"></p>
+          </form>
           <p class="result-note">結果報告画像も載せたい場合は、「PNGとして保存」した画像をXの投稿画面で添付してください。</p>
         </div>
       </div>
@@ -1379,6 +1446,10 @@
         var saveResultBtn = document.getElementById("saveResultBtn");
         var xPostBtn = document.getElementById("xPostBtn");
         var restartBtn = document.getElementById("restartBtn");
+        var recordForm = document.getElementById("recordForm");
+        var recordNameInput = document.getElementById("recordNameInput");
+        var recordBtn = document.getElementById("recordBtn");
+        var recordStatus = document.getElementById("recordStatus");
         var live = document.getElementById("liveRegion");
         var pingWrap = document.getElementById("pingpong");
         var pingBall = document.getElementById("pingpongBall");
@@ -2979,6 +3050,94 @@
             encodeURIComponent(text);
         }
 
+        /* 遊んだ人の記録：結果画面でX表示名（任意）を入力し
+           「記録する」を押したときだけ、作者のGoogleスプレッド
+           シートの受け口（Apps Scriptのウェブアプリ）へ名前と
+           今回の成績を送る。入力しなければ何も送られない。
+           受け口側は日時・X表示名・モード・最速反応ms・勝ち・
+           負けの順で1行追加する。
+           CORSの事前確認（preflight）で失敗しないよう、JSONを
+           text/plain で送る（受け口は本文をJSONとして読む）。 */
+        var RECORD_URL = "https://script.google.com/macros/s/AKfycbyok6K7Ja62yKEdgxeyjGzXxzsGSxdl_Dzha-KXvE3UGFX45VnPxpc9sS7UYbCJMx_X/exec";
+        var recordSending = false; // 送信中（二重送信防止）
+        var recordDone = false;    // この結果画面では記録済み
+
+        /* 結果画面を開くたびに記録欄を初期状態に戻す
+           （名前は前回の入力を残し、もう一度記録できるようにする） */
+        function resetRecordForm() {
+          recordSending = false;
+          recordDone = false;
+          recordNameInput.disabled = false;
+          recordBtn.disabled = false;
+          recordBtn.textContent = "記録する";
+          recordStatus.textContent = "";
+          recordStatus.className = "record-status";
+        }
+
+        function setRecordStatus(text, kind) {
+          recordStatus.textContent = text;
+          recordStatus.className = "record-status" + (kind ? " " + kind : "");
+        }
+
+        function submitRecord(e) {
+          e.preventDefault();
+          if (recordSending || recordDone) return;
+          var name = recordNameInput.value.trim().slice(0, 50);
+          if (!name) {
+            setRecordStatus("Xの表示名を入力してください。", "err");
+            recordNameInput.focus();
+            return;
+          }
+          recordSending = true;
+          recordNameInput.disabled = true;
+          recordBtn.disabled = true;
+          recordBtn.textContent = "記録中…";
+          setRecordStatus("記録しています…", "");
+
+          var payload = {
+            name: name,
+            mode: battleMode === "room" ? "部屋対戦"
+              : "AI対戦（" + (suddenDeath ? "一敗終了モード" : "通常モード") + "）",
+            bestMs: best === null ? "" : best,
+            wins: wins,
+            losses: losses + fouls
+          };
+          var controller = (typeof AbortController !== "undefined")
+            ? new AbortController() : null;
+          var timeoutId = controller ? setTimeout(function () {
+            controller.abort();
+          }, 20000) : null;
+          function clearRecordTimeout() {
+            if (timeoutId !== null) { clearTimeout(timeoutId); timeoutId = null; }
+          }
+
+          fetch(RECORD_URL, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify(payload),
+            signal: controller ? controller.signal : undefined
+          }).then(function (res) {
+            if (!res.ok) throw new Error("record failed: " + res.status);
+            return res.text();
+          }).then(function (text) {
+            clearRecordTimeout();
+            /* 受け口は記録できたら "ok" を返す。それ以外は失敗扱い */
+            if (String(text).trim() !== "ok") throw new Error("record failed");
+            recordSending = false;
+            recordDone = true;
+            recordBtn.textContent = "記録済み";
+            /* 入力欄とボタンは無効のままにして二重送信を防ぐ */
+            setRecordStatus("記録しました。ありがとうございます", "ok");
+          }).catch(function () {
+            clearRecordTimeout();
+            recordSending = false;
+            recordNameInput.disabled = false;
+            recordBtn.disabled = false;
+            recordBtn.textContent = "記録する";
+            setRecordStatus("記録できませんでした。もう一度お試しください", "err");
+          });
+        }
+
         /* 絵と書体がそろってから描く（そろわなくても少し待って描く） */
         function whenResultReady(cb) {
           var done = false, pending = 0;
@@ -3246,6 +3405,8 @@
           shinsokuStamp.classList.remove("show", "slam");
           /* X投稿リンクは画像の生成を待たず、今の成績で組み立てる */
           xPostBtn.setAttribute("href", xPostUrl());
+          /* 記録欄は結果画面を開くたびに初期状態へ戻す */
+          resetRecordForm();
           resultOverlay.classList.add("show");
           resultOverlay.scrollTop = 0;
           whenResultReady(function () {
@@ -3324,6 +3485,7 @@
         endBtn.addEventListener("click", endGame);
         modeBtn.addEventListener("click", toggleMode);
         restartBtn.addEventListener("click", function () { restartGame(true); });
+        recordForm.addEventListener("submit", submitRecord);
 
         /* ================================================================
            部屋対戦（WebRTC・サーバーなし）
