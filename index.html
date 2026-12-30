@@ -881,6 +881,11 @@
         color: var(--ink-soft); font-size: 14.5px; line-height: 1.85; margin: 0;
       }
       .howto b { color: var(--ink); }
+      /* 匿名のプレイ記録の明記：操作説明の下に小さく */
+      .play-record-note {
+        margin: 0; text-align: center;
+        color: var(--ink-soft); font-size: 12.5px; line-height: 1.7;
+      }
       .sr-only {
         position: absolute; width: 1px; height: 1px; overflow: hidden;
         clip: rect(0 0 0 0); white-space: nowrap;
@@ -1348,6 +1353,7 @@
           あなたの侍は左の青、相手は右の赤。両画面で同じ鹿威し・同じ合図になり、
           早抜きは空振りで負け（両者早抜きは引き分け）、合図から1.5秒以内に抜かなければ負けです。
         </p>
+        <p class="play-record-note">プレイ記録（匿名の成績）を作者の記録用スプレッドシートに保存しています</p>
       </div>
 
       <!-- 結果報告：終了ボタンで表示。画像はcanvasで生成し、PNG保存もできる。
@@ -2963,9 +2969,12 @@
             (leveledUp ? "　3勝達成！次の相手はさらに速い（速さ Lv." + (speedLevel() + 1) + "）" : ""));
           round++;
           updateHud();
+          sendPlayRecord("勝ち", reactionMs);
         }
 
-        function resolveLose() {
+        /* reactionMs は、抜いたものの相手より遅かった場合だけ渡る。
+           相手に先に斬られて抜けなかった場合は空で記録する。 */
+        function resolveLose(reactionMs) {
           if (state !== "signal") return;
           finishCommon(suddenDeath ? "終了" : "再び挑む");
           stage.dataset.state = "lose";
@@ -2977,6 +2986,7 @@
           showBanner("敗", "相手の一太刀 " + formatSec(plan.enemyMs) + " — 抜くのが遅れた" +
             (suddenDeath ? "　一敗終了モードのため終了" : ""));
           updateHud();
+          sendPlayRecord("負け", reactionMs);
           if (suddenDeath) scheduleSuddenEnd(2000); // 演出の後に自動終了
         }
 
@@ -2990,6 +3000,7 @@
           showBanner("空振り", "お手つき。鹿威しはまだ鳴っていない" +
             (suddenDeath ? "　一敗終了モードのため終了" : ""));
           updateHud();
+          sendPlayRecord("空振り", "");
           // 空振りの隙に相手が斬り込む
           counterTimer = setTimeout(function () {
             counterTimer = null;
@@ -3057,17 +3068,52 @@
             encodeURIComponent(text);
         }
 
-        /* 遊んだ人の記録：結果画面でX表示名（任意）を入力し
-           「記録する」を押したときだけ、作者のGoogleスプレッド
-           シートの受け口（Apps Scriptのウェブアプリ）へ名前と
-           今回の成績を送る。入力しなければ何も送られない。
-           受け口側は日時・X表示名・モード・最速反応ms・勝ち・
-           負けの順で1行追加する。
+        /* 遊んだ人の記録：作者のGoogleスプレッドシートの受け口
+           （Apps Scriptのウェブアプリ）へ送る記録は2種類。
+           ①プレイ記録（type:"play"）：1勝負が決着するたびに、
+             入力なしで匿名の成績だけを自動送信する。名前は空で、
+             IPや端末の識別子など個人を特定する情報は含めない。
+           ②名前記録（type:"name"）：結果画面でX表示名（任意）を
+             入力し「記録する」を押したときだけ、名前と今回の
+             成績を送る。入力しなければ名前は送られない。
            CORSの事前確認（preflight）で失敗しないよう、JSONを
            text/plain で送る（受け口は本文をJSONとして読む）。 */
         var RECORD_URL = "https://script.google.com/macros/s/AKfycbyok6K7Ja62yKEdgxeyjGzXxzsGSxdl_Dzha-KXvE3UGFX45VnPxpc9sS7UYbCJMx_X/exec";
         var recordSending = false; // 送信中（二重送信防止）
         var recordDone = false;    // この結果画面では記録済み
+
+        function recordModeText() {
+          return battleMode === "room" ? "部屋対戦"
+            : "AI対戦（" + (suddenDeath ? "一敗終了モード" : "通常モード") + "）";
+        }
+
+        /* 匿名のプレイ記録を1件送る。決着演出や次の勝負を
+           邪魔しないよう結果は待たず、失敗しても何も表示しない。
+           部屋対戦では部屋側の成績（room.*）を使う。 */
+        function sendPlayRecord(result, reactionMs) {
+          try {
+            var inRoom = battleMode === "room";
+            var payload = {
+              type: "play",
+              name: "",
+              mode: recordModeText(),
+              result: result,
+              reactionMs: (typeof reactionMs === "number" && isFinite(reactionMs))
+                ? reactionMs : "",
+              bestMs: inRoom
+                ? (room.best === null ? "" : room.best)
+                : (best === null ? "" : best),
+              wins: inRoom ? room.myWins : wins,
+              losses: inRoom ? room.oppWins : losses + fouls
+            };
+            fetch(RECORD_URL, {
+              method: "POST",
+              headers: { "Content-Type": "text/plain;charset=utf-8" },
+              body: JSON.stringify(payload),
+              keepalive: true
+            }).then(function () {}, function () {});
+          } catch (e) { /* 記録の失敗でゲームを止めない */ }
+        }
 
         /* 結果画面を開くたびに記録欄を初期状態に戻す
            （名前は前回の入力を残し、もう一度記録できるようにする） */
@@ -3102,9 +3148,9 @@
           setRecordStatus("記録しています…", "");
 
           var payload = {
+            type: "name",
             name: name,
-            mode: battleMode === "room" ? "部屋対戦"
-              : "AI対戦（" + (suddenDeath ? "一敗終了モード" : "通常モード") + "）",
+            mode: recordModeText(),
             bestMs: best === null ? "" : best,
             wins: wins,
             losses: losses + fouls
@@ -4399,6 +4445,12 @@
           drawBtn.disabled = false;
           updateHud();
           updateModeBtn();
+          /* 匿名のプレイ記録：両画面とも自分の結果を1件ずつ送る */
+          sendPlayRecord(
+            isDraw ? "引き分け"
+              : iWon ? "勝ち"
+              : (myRes && myRes.kind === "foul") ? "空振り" : "負け",
+            (myRes && myRes.kind === "draw") ? myRes.ms : "");
         }
 
         /* ---------- 入力 ---------- */
@@ -4416,7 +4468,7 @@
           if (state === "signal") {
             var reaction = Math.round(now - signalAt);
             if (reaction < plan.enemyMs) resolveWin(reaction);
-            else resolveLose();
+            else resolveLose(reaction);
             return;
           }
           // idle / resolved：ボタン（またはキー）で次の勝負へ。
